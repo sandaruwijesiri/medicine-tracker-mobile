@@ -823,7 +823,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   badge(
-                    s['active'] == true ? 'Active' : 'Paused',
+                    s['stoppedAt'] != null ? 'Stopped' : s['endAt'] != null && DateTime.parse(str(s['endAt'])).isBefore(DateTime.now()) ? 'Ended' : s['active'] == true ? 'Active' : 'Paused',
                     warning: s['active'] != true,
                   ),
                 ],
@@ -850,6 +850,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Text(
                 '${s['start']} → ${str(s['end']).isEmpty ? 'Ongoing' : s['end']}',
               ),
+              Text('Planned start: ${scheduleStartLabel(s)}'),
+              if (s['endAt'] != null) Text('Planned end: ${scheduleDateTime(s['endAt'],str(s['zone']))}'),
+              if (s['stoppedAt'] != null) Text('Stopped: ${scheduleDateTime(s['stoppedAt'],str(s['zone']))}'),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('Start, pause and change history'),
+                children: [
+                  for (final h in records(data.json['scheduleHistory']).where((h)=>h['scheduleId']==s['id']))
+                    ListTile(title: Text(h['action'] == 'Created' ? 'Saved' : str(h['action'])),subtitle: Text(scheduleDateTime(h['createdAt'],str(h['snapshot']['zone'])))),
+                ],
+              ),
               if (str(s['instructions']).isNotEmpty)
                 Text(str(s['instructions'])),
               ...records(app.insights['schedules'])
@@ -864,18 +875,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-              Row(
+              Wrap(
+                spacing: 8,
                 children: [
                   TextButton(
-                    onPressed: app.busy || app.offline
+                    onPressed: app.busy || app.offline || s['stoppedAt'] != null
                         ? null
                         : () =>
                               MedicineForms.schedule(context, app, schedule: s),
                     child: const Text('Edit schedule'),
                   ),
-                  const Spacer(),
                   TextButton(
-                    onPressed: app.busy || app.offline
+                    onPressed: app.busy || app.offline || s['stoppedAt'] != null
                         ? null
                         : () => perform(
                             () => app.mutate('schedule-status', {
@@ -885,10 +896,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                     child: Text(s['active'] == true ? 'Pause' : 'Resume'),
                   ),
+                  if (s['stoppedAt'] == null)
+                    TextButton(
+                      onPressed: app.busy || app.offline ? null : () async {
+                        if (await confirm('Stop this schedule?', 'This records the stop date and time now and keeps all versions and dose records. Add a new schedule if you start a new course.', action:'Stop schedule')) {
+                          await perform(()=>app.mutate('schedule-stop',{'id':s['id']}));
+                        }
+                      },
+                      child: const Text('Stop schedule'),
+                    ),
                 ],
               ),
             ],
           ),
+        ),
+      ),
+    heading('Schedule history', 'Every saved version, including creation and edit dates.'),
+    const Padding(
+      padding: EdgeInsets.only(bottom: 12),
+      child: Text('Existing schedules start with a baseline. Their original creation and earlier edit dates are unknown.'),
+    ),
+    if (records(data.json['scheduleHistory']).isEmpty)
+      empty('No schedule history yet', 'Create a schedule to save its first version.'),
+    for (final h in records(data.json['scheduleHistory']))
+      Card(
+        child: ExpansionTile(
+          title: Text('${h['snapshot']['medicineName']} · ${h['snapshot']['strength']}'),
+          subtitle: Text('${h['action']} · ${scheduleDateTime(h['createdAt'],str(h['snapshot']['zone']))}'),
+          childrenPadding: const EdgeInsets.all(16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (h['action'] == 'Existing schedule') const Text('Original creation date unknown. Date above is when this baseline was saved.'),
+            Text(h['snapshot']['stoppedAt'] != null ? 'Stopped' : h['snapshot']['active'] == true ? 'Active' : 'Paused'),
+            Text('Planned start: ${scheduleStartLabel(Map<String,dynamic>.from(h['snapshot'] as Map))}'),
+            if (h['snapshot']['stoppedAt'] != null) Text('Stopped: ${scheduleDateTime(h['snapshot']['stoppedAt'],str(h['snapshot']['zone']))}'),
+            Text('${quantity(h['snapshot']['amount'])} ${h['snapshot']['unit']} · ${h['snapshot']['locationName']}'),
+            if (h['snapshot']['doseCalculation'] != null)
+              Text('${h['snapshot']['doseCalculation']['drugNameOnly'] == true ? 'Any brand · ' : ''}${h['snapshot']['doseCalculation']['explanation']}'),
+            Text((h['snapshot']['times'] as List).join(', ')),
+            Text('${(h['snapshot']['days'] as List).map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d as int]).join(', ')} · ${h['snapshot']['zone']}'),
+            Text('${h['snapshot']['start']} → ${str(h['snapshot']['end']).isEmpty ? 'Ongoing' : h['snapshot']['end']}'),
+            if (str(h['snapshot']['instructions']).isNotEmpty) Text(str(h['snapshot']['instructions'])),
+          ],
         ),
       ),
   ];

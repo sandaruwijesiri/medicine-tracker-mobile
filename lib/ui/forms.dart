@@ -455,7 +455,7 @@ class MedicineForms {
           'strength',
           'Dosage / strength',
           required: true,
-          hint: 'For example, 500 mg',
+          hint: 'For example, 500 mg. Different strengths can be added separately.',
         ),
         if (!unitLocked)
           e.select('unit', 'Stock unit', {
@@ -495,7 +495,7 @@ class MedicineForms {
             'allowArchivedDuplicate',
             'Create separately from archived matches',
             subtitle:
-                'Check the archive first. Enable only when you intend to keep a separate medicine.',
+                'For the same name and strength, check the archive first. Different strengths can be added separately.',
           ),
         if (medicine == null && state.locations.isNotEmpty) ...[
           const Text(
@@ -694,6 +694,7 @@ class MedicineForms {
         if (calculation != null) 'doseValue': calculation['value'],
       },
       fields: (e) => [
+        const Padding(padding: EdgeInsets.only(bottom:16),child: Text('Identical schedules with overlapping dates cannot be saved twice. Edit or resume the existing schedule instead.')),
         e.select('medicineSelection', 'Medicine selection', {
           'drug': 'Drug name and pill strength — any brand',
           'brand': 'Specific brand / medicine',

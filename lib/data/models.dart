@@ -238,3 +238,28 @@ Json stockAlertStatus(
         : '${norm(medicine['name'])}|${norm(medicine['strength']).replaceAll(' ', '')}|${medicine['unit']}',
   };
 }
+
+String scheduleDateTime(dynamic timestamp, String zone) {
+  final value = DateTime.tryParse(str(timestamp));
+  if (value == null) return 'Unknown';
+  try {
+    final local = tz.TZDateTime.from(value, tz.getLocation(zone));
+    return '${local.toString().substring(0,19)} ($zone)';
+  } catch (_) {
+    return '${value.toUtc().toString().substring(0,19)} (UTC)';
+  }
+}
+String scheduleStartLabel(Json schedule) {
+  final zone = str(schedule['zone']);
+  if (schedule['startAt'] != null) return scheduleDateTime(schedule['startAt'], zone);
+  final parsedDay = DateTime.tryParse(str(schedule['start']));
+  final times = List<String>.from(schedule['times'] as List? ?? [])..sort();
+  if (parsedDay == null || times.isEmpty) return 'Unknown';
+  var day = parsedDay;
+  for (var i=0;i<7;i++,day=day.add(const Duration(days:1))) {
+    if ((schedule['days'] as List? ?? []).contains(day.weekday % 7)) {
+      return '${dateText(day)} ${times.first}:00 ($zone)';
+    }
+  }
+  return 'Unknown';
+}
